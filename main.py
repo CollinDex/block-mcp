@@ -1,5 +1,6 @@
 from mcp_app import mcp
 from dotenv import load_dotenv
+import tools.crypto
 
 load_dotenv()
 
