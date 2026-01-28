@@ -1,6 +1,7 @@
 from mcp_app import mcp
 from dotenv import load_dotenv
 import tools.crypto
+import tools.frax
 
 load_dotenv()
 
