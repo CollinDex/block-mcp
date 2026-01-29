@@ -2,6 +2,8 @@ from mcp_app import mcp
 from dotenv import load_dotenv
 import tools.crypto
 import tools.frax
+import tools.telegram
+import tools.wallet
 
 load_dotenv()
 
