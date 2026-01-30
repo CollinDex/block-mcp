@@ -4,6 +4,7 @@ import tools.crypto
 import tools.frax
 import tools.telegram
 import tools.wallet
+import tools.gas
 
 load_dotenv()
 
