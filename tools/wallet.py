@@ -1,13 +1,14 @@
 import httpx
-import sys
 import logging
+import sys
+import asyncio
 from mcp_app import mcp
 
 logging.basicConfig(
     stream=sys.stderr, level=logging.INFO, format="[LOG] %(message)s", force=True
 )
 
-# A list of free, public RPC endpoints for different chains
+# RPC List
 CHAINS = {
     "Ethereum": {"url": "https://eth.llamarpc.com", "symbol": "ETH"},
     "Arbitrum": {"url": "https://arb1.arbitrum.io/rpc", "symbol": "ETH"},
@@ -17,41 +18,52 @@ CHAINS = {
 }
 
 
+async def fetch_balance(client, name, url, symbol, address):
+    """Helper function to fetch one single chain"""
+    try:
+        payload = {
+            "jsonrpc": "2.0",
+            "method": "eth_getBalance",
+            "params": [address, "latest"],
+            "id": 1,
+        }
+
+        response = await client.post(url, json=payload, timeout=2.0)
+        data = response.json()
+
+        if "result" in data:
+            wei = int(data["result"], 16)
+            eth = wei / 10**18
+            return name, f"{eth:.4f} {symbol}"
+        return name, "Error"
+    except Exception:
+        return name, "Offline"
+
+
 @mcp.tool()
 async def wallet_check(address: str) -> dict:
     """
-    Check the native token balance of a wallet across multiple blockchains (ETH, Arb, Op, Poly, Base).
-
+    Check the native token balance of a wallet across multiple blockchains.
     Args:
         address: The wallet address (must start with 0x)
     """
+    if not address or not address.startswith("0x"):
+        return {"Error": "Invalid address format"}
 
-    if not address or len(address) != 42 or not isinstance(address, str):
-        return "Error: invalid wallet address"
-
-    logging.info(f"Checking balances for {address} across {len(CHAINS)} chains...")
     results = {}
 
+    # Use a single client for all requests
     async with httpx.AsyncClient() as client:
-        for chain_name, info in CHAINS.items():
-            try:
-                payload = {
-                    "jsonrpc": "2.0",
-                    "method": "eth_getBalance",
-                    "params": [address, "latest"],
-                    "id": 1,
-                }
+        tasks = []
 
-                response = await client.post(info["url"], json=payload, timeout=5.0)
-                data = response.json()
+        for name, data in CHAINS.items():
+            chain_url = data["url"]
+            chain_symbol = data["symbol"]
+            tasks.append(fetch_balance(client, name, chain_url, chain_symbol, address))
 
-                if "result" in data:
-                    wei_balance = int(data["result"], 16)
-                    eth_balance = wei_balance / 10**18
+        responses = await asyncio.gather(*tasks)
 
-                    results[chain_name] = f"{eth_balance:.4f} {info['symbol']}"
-                else:
-                    results[chain_name] = "Error: No data"
-            except Exception as e:
-                results[chain_name] = "Offline"
+        for name, balance in responses:
+            results[name] = balance
+
     return results
