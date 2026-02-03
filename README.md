@@ -127,6 +127,7 @@ Monitors real-time gas prices (in Gwei) to estimate transaction costs.
 Converts time between timezones.
 
 - **Input:**
+
   ```json
   {
     "amount": 1,
@@ -134,6 +135,7 @@ Converts time between timezones.
     "to_coin": "ripple"
   }
   ```
+
 - **Response:**
   ```json
   {
@@ -143,19 +145,49 @@ Converts time between timezones.
 
 ### 5. Telegram Bot (`send_telegram_message`)
 
-Sends messages to your configured Telegram chat through a bot.
+This tool allows the AI to **send** notifications to your phone via Telegram.
 
-- **Input (Example: Addition):**
-  ```json
-  {
-    "message": "Message from telegram bot"
-  }
-  ```
+#### 🔄 How the Flow Works (Sending Messages)
+
+1. **User Trigger:** You give Claude a condition or a direct command (e.g., _"If ETH is below $2000, alert me"_).
+2. **Decision:** Claude evaluates the condition. If true, it decides to call `send_telegram_message`.
+3. **Execution:** The MCP server receives the text payload and makes an HTTP POST request to the Telegram Bot API.
+4. **Confirmation:** The Telegram API confirms the delivery, and the MCP server reports back to Claude that the task is done.
+
+#### 📝 Implementation Details
+
+- **Input:**
+
+```json
+{
+  "message": "The deployment was successful"
+}
+```
+
 - **Response:**
-  ```json
-  {
-    "Results": "Message sent succesfully"
-  }
-  ```
 
----
+```json
+"Message sent successfully!"
+```
+
+#### 🤖 Agent Mode (Auto-Pilot)
+
+This mode enables the AI to automatically check for new messages and respond to them in a continuous loop, while also performing other operations in between.
+
+**Prompt to Initiate:**
+
+```json
+"I want you to run in Auto-Pilot Mode. Here is your loop:
+1. **Check:** Run `telegram_read_messages`.
+2. **Act:** If there is a NEW message (one you haven't answered yet), interpret it and use `telegram_reply` to send the answer.
+3. **Wait:** If there are no new messages, carry out any pending commands then run `wait_for_seconds(4)`.
+4. **Repeat:** Go back to Step 1.
+Do not ask me for permission between steps. Just keep running this loop indefinitely."
+```
+
+**How the Loop Works:**
+
+1. **Check:** The AI polls the Telegram API for incoming messages.
+2. **Process:** It reads the content of any new user messages (e.g., a user asking "What is the price of BTC?").
+3. **Action:** It uses other available tools (like `convert_crypto`) to find the answer.
+4. **Reply:** It sends the answer back to the user via Telegram and waits for the next cycle.
